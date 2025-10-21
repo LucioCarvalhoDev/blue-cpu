@@ -14,7 +14,7 @@ def rule_emphy_tasks(processor):
     assert len(processor.task_stack) == 0, f"Error: processor.task_stack must be emphyt, istead ({processor.task_stack})"
 
 def test_simpleton(size=10):
-    Task.id = 0
+    Task.instance_counter = 0
     tasks = [Task(operations=
                 [TaskOperation(operator="CALC", argument=None)] * size
             )]
@@ -31,32 +31,32 @@ def test_simpleton(size=10):
 
 def test_ram_single_alloc_overflow():
     _RAM_SIZE = 10
-    Task.id = 0
+    Task.instance_counter = 0
     ram = Ram(_RAM_SIZE, clock_speed=1)
     
     task = Task(operations=[])
     
     # ALLOC Bigger than memory
     
-    task.add_operation("ALLOC", _RAM_SIZE + 1)
-    token = ram.alloc(task.id, task.operations[0].argument)
+    task.add_operation(TaskOperation.ALLOC(_RAM_SIZE+1))
+    token = ram.alloc(task.instance_counter, task.operations[0].argument)
     pointer, chunck_size = ram.get_allocation(token)
 
     assert pointer == None, f"pointer must be None, instead ({pointer})"
     print("Ok test_ram_single_alloc_overflow()")
 
 def test_ram_free():
-    Task.id = 0
+    Task.instance_counter = 0
     ram = Ram(10, clock_speed=1)
     
     task = Task(operations=[])
     for _ in range(11):
-        task.add_operation("ALLOC", 1)
+        task.add_operation(TaskOperation.ALLOC(1))
 
     allocation_tokens = []
     
     for operation in task.operations:
-        allocation_tokens.append(ram.alloc(task.id, operation.argument))
+        allocation_tokens.append(ram.alloc(task.instance_counter, operation.argument))
     
     chuncks = list(map(ram.get_allocation, allocation_tokens))
 
@@ -72,20 +72,19 @@ def test_ram_free():
     assert str(ram) == ("0" * 10), f"Error: ram must be emphty"
 
 def test_processor_exaust():
-    processor = Processor(ram=Ram(10, clock_speed=10), concurrency=0)
+    Task.instance_counter=0
+    processor = Processor(ram=Ram(1, clock_speed=3), concurrency=0)
 
-    blocking_task = Task(operations=[])
-    blocking_task.add_operation("ALLOC", 2)
+    blocking_task = Task()
+    blocking_task.add_operation(TaskOperation.ALLOC(1))
 
-    ready_task = Task(operations=[])
-    ready_task.add_operation("CALC", 1)
-    ready_task.add_operation("CALC", 1)
-    ready_task.add_operation("CALC", 1)
+    ready_task = Task()
+    ready_task.add_operation(TaskOperation.CALC())
 
     task_list = [blocking_task, ready_task]
     
     processor.task_stack = task_list
-    processor.exaust(max_clock=20, env="test")
+    processor.exaust(max_clock=20, env="display")
 
     rule_emphy_tasks(processor)
     rule_emphyt_ram(processor.ram)
